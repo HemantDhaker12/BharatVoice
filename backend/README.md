@@ -20,6 +20,7 @@ In India, a vast majority of the population resides in rural areas and speaks re
 
 ## 🌟 Features
 
+* **Single-Call Unified Audio Pipeline (`POST /process-audio`)**: Allows the frontend to upload an audio file and directly receive the transcription plus the entire classified and drafted grievance letter details in one API request.
 * **Multilingual Speech-to-Text (STT)**: Transcribes native audio complaints in real-time with high confidence using **Groq Whisper Large V3 Turbo**.
 * **Intelligent Grievance Triage**: Classifies text inputs, parses urgency levels (High, Medium, Low), and extracts semantic summaries using **Groq Llama 3.3 70B**.
 * **Department and Portal Router**: Automatically maps grievances to one of the 10 supported Indian government categories (Electricity, Water, Pension, Ration Card, MGNREGA, Aadhaar, Roads, Scholarship, Health, Land Dispute, or Other) and identifies the correct central/state portal and required documents.
@@ -87,8 +88,12 @@ The system executes in an asynchronous pipeline, taking a raw voice/text file, p
                (Local Metadata)
                        │
                        ▼
-             [Unified JSON Payload] ───► [Frontend / PDF Engine]
+              [Unified JSON Payload] ───► [Frontend / PDF Engine]
 ```
+
+> [!NOTE]
+> **Unified Single-Call Pipeline**: Clients can alternatively bypass the separate `/transcribe` and `/process` calls by using the unified **`POST /process-audio`** endpoint. This uploads raw audio bytes, triggers Groq Whisper STT, detects spoken language automatically, and processes the entire classification, routing, and translation steps in a single backend transaction.
+
 
 ---
 
@@ -280,6 +285,41 @@ Executes the full pipeline: classification, mapping, letter generation in Englis
   }
   ```
 
+### 4. Single-Call Audio Grievance Processing (`POST /process-audio`)
+Transcribes an uploaded audio file, automatically detects the language, and processes the entire classification, portal routing, and legal drafting pipeline in a single roundtrip.
+* **Request Header**: `Content-Type: multipart/form-data`
+* **Request Body**:
+  - `file`: Binary audio file (Allowed: `.wav`, `.mp3`, `.m4a`, `.webm`, `.ogg`, `.flac`)
+* **Success Response (`200 OK`)**:
+  ```json
+  {
+    "transcript": "મારી પાસે રાશન કાળ છે પણ કંટ્રોલ વાળો અનાજ આપવાની ના પાડે છે.",
+    "language": "gu",
+    "category": "Ration Card",
+    "priority": "High",
+    "summary": "Ration card holder denied subsidized rations.",
+    "department": "Department of Food and Public Distribution",
+    "portal": "PDS Portal",
+    "documents": [
+      "Aadhaar Card",
+      "Ration Card Copy",
+      "Income Certificate"
+    ],
+    "subject": "Formal Complaint Regarding Denial of Subsidized Rations",
+    "english_letter": "Subject: Formal Complaint Regarding Denial of Subsidized Rations\n\nRespected Sir/Madam,\n\nI am writing to bring to your urgent attention a serious issue regarding the PDS grains...",
+    "translated_letter": "વિષય: સબસિડીવાળા અનાજ ન મળવા અંગેની ઔપચારિક ફરિયાદ...\n\nઆદરણીય સાહેબ/મેડમ...",
+    "submission_steps": [
+      "Open the State Public Distribution System (PDS) / Food & Civil Supplies Portal.",
+      "Locate the 'Grievance Redressal' link on the homepage.",
+      "Enter your Ration Card Number and Aadhaar Card Number.",
+      "Detail the complaint (e.g., Denied Rations, Fingerprint Mismatch), paste the drafted letter, and upload your Ration Card and Income Certificate.",
+      "Submit to generate a unique grievance registration number."
+    ],
+    "estimated_resolution_time": "10-20 Working Days",
+    "tracking_available": true
+  }
+  ```
+
 ---
 
 ## 🛡️ Error Redirection & Formatting
@@ -360,6 +400,29 @@ export const processGrievancePipeline = async (text, langCode, citizenDetails) =
     throw error;
   }
 };
+
+/**
+ * 3. Single-Call Audio Grievance Process (Speech-to-Text + Classification + Routing + Drafting + Translation)
+ * @param {Blob} audioBlob - Raw audio byte stream recorded from the microphone
+ * @returns {Promise<object>} - Complete process audio response payload matching ProcessAudioResponse
+ */
+export const processAudioGrievance = async (audioBlob) => {
+  const formData = new FormData();
+  formData.append('file', audioBlob, 'complaint_recording.wav');
+
+  try {
+    const response = await axios.post(`${BHARATVOICE_API_BASE}/process-audio`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  } catch (error) {
+    console.error('Single-call audio pipeline processing failure:', error.response?.data || error.message);
+    throw error;
+  }
+};
+
 ```
 
 ---

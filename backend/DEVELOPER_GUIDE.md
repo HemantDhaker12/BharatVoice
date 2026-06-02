@@ -194,3 +194,13 @@ FastAPI prints automated logs to both the terminal console and the localized `bh
   ```powershell
   Get-Content bharatvoice_backend.log -Wait -Tail 20
   ```
+
+### 5. Single-Call Audio Diagnostics (`POST /process-audio`)
+* **Diagnostic: Empty Transcription Validation Failure**:
+  - *Symptom*: Returns HTTP `400 Bad Request` with message: `"Could not extract any text from the provided audio. Please speak clearly."`
+  - *Cause*: The user spoke too softly, background static dominated, or the audio file contains pure silence.
+  - *Resolution*: Whisper returned an empty transcript `""`. Direct the user to verify microphone permissions or record in a quieter area.
+* **Separation of Concerns & Wrappers**:
+  - *Architecture Note*: The endpoint `/process-audio` inside `routes/process.py` does **not** call business pipelines directly. Instead, it delegates to the lightweight `process_complaint(text, target_language)` wrapper in `ai/pipeline.py`.
+  - *Citizen Placeholders*: Since audio uploads omit citizen profiles, the wrapper injects default placeholder metrics (`Anonymous Citizen`, phone = `Not Provided`, address = `Not Provided`) to allow Llama to draft clean formal documents, while avoiding Pydantic structure failures.
+

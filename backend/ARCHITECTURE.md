@@ -110,6 +110,40 @@ The following data flow diagrams illustrate how requests traverse schemas and ro
       [HTTP 200 Unified JSON]
 ```
 
+### Unified Single-Call Audio Flow (`POST /process-audio`)
+```
+       [HTTP POST /process-audio]
+                │
+                ▼
+      (Audio Binary Stream)
+                │
+          [Read Bytes]
+                │
+                ▼
+      (ai/transcriber.py STT) ───► Groq Whisper Large V3 Turbo
+                │
+       [Raw Text & Language]
+                │
+                ▼
+    (process_complaint Wrapper) ──► Injects Default Anonymous Citizen Profile
+                │
+                ▼
+     (ai/pipeline.py Orchestrator)
+                │
+                ├─► 1. Classify (ai/classifier.py)
+                ├─► 2. Map Portals (ai/portal_mapper.py)
+                ├─► 3. Scribe Letter (ai/generator.py)
+                ├─► 4. Translate (ai/translator.py)
+                └─► 5. Submission Guides (ai/submission_guide.py)
+                │
+                ▼
+      (ProcessAudioResponse)
+                │
+                ▼
+      [HTTP 200 Unified JSON]
+```
+
+
 ---
 
 ## 🧱 Module Responsibilities
@@ -119,7 +153,8 @@ The codebase divides concerns cleanly to support demo readiness and future upgra
 ### 1. Routes & Handlers (`routes/`)
 * **`transcribe.py`**: Interacts directly with multi-part streams. Reads audio binary payloads safely, validates file formats, and passes the binary payloads into the STT transcriber module, catching timeouts.
 * **`classify.py`**: Isolates text classification tasks, enabling frontends to run real-time triage before citizens complete full profile details.
-* **`process.py`**: Coordinates incoming pipeline execution. Translates ISO codes, enforces validation, triggers the pipeline, and maps exceptions to JSON formats.
+* **`process.py`**: Coordinates incoming pipeline execution. Translates ISO codes, enforces validation, triggers the pipeline, and maps exceptions to JSON formats. **Now also exposes `POST /process-audio`, which receives raw binary files via `multipart/form-data`, transcribes them utilizing Groq Whisper, and routes parameters directly into the unified pipeline.**
+
 
 ### 2. Core AI Modules (`ai/`)
 * **`groq_client.py`**: Initializes the centralized client connection using the official `groq` SDK. Validates key configuration states on server boot.
