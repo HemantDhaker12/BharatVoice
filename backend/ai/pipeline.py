@@ -123,3 +123,20 @@ def run_pipeline(data: dict) -> dict:
         logger.error(f"Unified pipeline failure: {str(e)}", exc_info=True)
         # Re-raise so controller routes can map it to standard JSON error response
         raise e
+
+def process_complaint(text: str, target_language: str) -> dict:
+    """
+    Wrapper around run_pipeline to allow calling it directly with text and language,
+    automatically providing anonymous/placeholder citizen profiles for legal drafting.
+    """
+    data = {
+        "complaint_text": text,
+        "language": target_language,
+        "citizen": {
+            "name": "Anonymous Citizen",
+            "phone": "Not Provided",
+            "address": "Not Provided"
+        }
+    }
+    return run_pipeline(data)
+

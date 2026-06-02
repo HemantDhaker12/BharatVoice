@@ -25,6 +25,22 @@ class ProcessResponse(BaseModel):
     estimated_resolution_time: str = Field(..., description="Estimated time for grievance resolution")
     tracking_available: bool = Field(..., description="Whether tracking of complaint status is available")
 
+class ProcessAudioResponse(BaseModel):
+    transcript: str = Field(..., description="Transcribed complaint text")
+    language: str = Field(..., description="Detected language ISO code (e.g., gu, hi, mr, bn, ta, te, en)")
+    category: str = Field(..., description="Grievance category")
+    priority: str = Field(..., description="Priority level (High, Medium, Low)")
+    summary: str = Field(..., description="Complaint-specific summary")
+    department: str = Field(..., description="Responsible government department")
+    portal: str = Field(..., description="Official government grievance portal")
+    documents: List[str] = Field(..., description="Supporting documents required")
+    subject: str = Field(..., description="Drafted formal letter subject")
+    english_letter: str = Field(..., description="Formal draft letter in English")
+    translated_letter: str = Field(..., description="Formal draft letter translated to target language")
+    submission_steps: List[str] = Field(..., description="User-friendly step-by-step submission guide")
+    estimated_resolution_time: str = Field(..., description="Estimated time for grievance resolution")
+    tracking_available: bool = Field(..., description="Whether tracking of complaint status is available")
+
 class ClassificationResponse(BaseModel):
     category: str = Field(..., description="Grievance category")
     priority: str = Field(..., description="Priority level")

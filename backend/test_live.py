@@ -74,15 +74,56 @@ def test_endpoints():
             print("=" * 40)
         else:
             print(json.dumps(response.json(), indent=2, ensure_ascii=False))
-            
+        print("-" * 50)
+        
+        # 4. Test Process Audio (Single-Call Pipeline)
+        print("\n[4/4] Testing POST /process-audio (Single-Call Audio Pipeline)...")
+        # Generate a valid 1-second standard silent mono PCM WAV file in memory (8000Hz, 8-bit)
+        header = b'RIFF\x64\x1f\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x44\xac\x00\x00\x88\x58\x01\x00\x02\x00\x10\x00data\x40\x1f\x00\x00'
+        wav_header = header + (b'\x80' * 8000)
+        
+        files = {
+            "file": ("test_empty.wav", wav_header, "audio/wav")
+        }
+        print("Uploading mock WAV recording to /process-audio...")
+        response = httpx.post(f"{BASE_URL}/process-audio", files=files, timeout=40.0)
+        print(f"Status: {response.status_code}")
+        print("Response:")
+        
+        if response.status_code == 200:
+            res_data = response.json()
+            meta = {k: res_data[k] for k in [
+                "transcript", "language", "category", "priority", "summary", 
+                "department", "portal", "documents", "subject", "submission_steps", 
+                "estimated_resolution_time", "tracking_available"
+            ]}
+            print(json.dumps(meta, indent=2, ensure_ascii=False))
+            print("\nGenerated English Letter:")
+            print("=" * 40)
+            print(res_data["english_letter"])
+            print("=" * 40)
+            print("\nTranslated Regional Letter:")
+            print("=" * 40)
+            print(res_data["translated_letter"])
+            print("=" * 40)
+        else:
+            print(json.dumps(response.json(), indent=2, ensure_ascii=False))
+
         print("\n====================================================")
         print("                TEST EXECUTION ENDED                ")
         print("====================================================")
         
     except httpx.ConnectError:
-        print("\n[ERROR] Could not connect to the FastAPI server at http://127.0.0.1:8000. Please ensure uvicorn is running successfully in the background.", file=sys.stderr)
+        print(f"\n[ERROR] Could not connect to the FastAPI server at {BASE_URL}. Please ensure uvicorn is running successfully.", file=sys.stderr)
     except Exception as e:
         print(f"\n[ERROR] An unexpected error occurred: {str(e)}", file=sys.stderr)
 
 if __name__ == "__main__":
+    # Ensure Windows console encoding supports regional scripts
+    if sys.stdout.encoding != 'utf-8':
+        try:
+            sys.stdout.reconfigure(encoding='utf-8')
+        except AttributeError:
+            pass
     test_endpoints()
+
